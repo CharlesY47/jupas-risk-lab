@@ -1,0 +1,1681 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JUPAS RiskLab 2026 · 志愿计算与组合对冲</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #edf1f4;
+      --card: #ffffff;
+      --subtle: #e6ecf0;
+      --border: #d5dfe6;
+      --border-hi: #bac8d3;
+      --ink: #12212b;
+      --muted: #526877;
+      --dim: #7b8f9e;
+      --accent: #0f5c5c;
+      --accent-soft: #e2f1f1;
+      --accent-ink: #0a4242;
+      --safe-bg: #e3f4ec;
+      --safe-ink: #146342;
+      --warn-bg: #fbf2dd;
+      --warn-ink: #8f5b06;
+      --risk-bg: #fce9eb;
+      --risk-ink: #ae2434;
+      --stone-bg: #e9eff3;
+      --stone-ink: #415564;
+      --serif: Georgia, "Noto Serif CJK SC", "Songti SC", "Times New Roman", serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --shadow: 0 1px 2px rgba(18,33,43,.04), 0 8px 24px rgba(18,33,43,.04);
+    }
+    html.dark {
+      --bg: #0f1519;
+      --surface: #151d23;
+      --card: #1b252c;
+      --subtle: #23303a;
+      --border: #2c3d49;
+      --border-hi: #3f5565;
+      --ink: #ebf2f6;
+      --muted: #98aebc;
+      --dim: #6f8796;
+      --accent: #4fb8b3;
+      --accent-soft: rgba(79,184,179,.16);
+      --accent-ink: #7ed6d2;
+      --safe-bg: rgba(46,170,112,.18);
+      --safe-ink: #6ed8a4;
+      --warn-bg: rgba(235,175,65,.18);
+      --warn-ink: #f5c96c;
+      --risk-bg: rgba(230,85,100,.18);
+      --risk-ink: #ff99a4;
+      --stone-bg: #26343e;
+      --stone-ink: #b9cad6;
+      --shadow: 0 1px 3px rgba(0,0,0,.28);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      font-size: 14px;
+    }
+    button, input, select { font: inherit; color: inherit; }
+
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 50;
+      background: color-mix(in srgb, var(--bg) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1380px; margin: 0 auto; padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand {
+      display: flex; align-items: baseline; gap: 9px;
+      font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: -.01em;
+    }
+    .brand .yr { color: var(--accent); }
+    .brand .subpill {
+      font-family: var(--mono); font-size: 10px; font-weight: 700;
+      background: var(--accent-soft); color: var(--accent-ink);
+      padding: 2px 7px; border-radius: 999px; letter-spacing: .04em;
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      cursor: pointer; border: 1px solid var(--border-hi);
+      background: var(--card); color: var(--ink);
+      border-radius: 999px; padding: 6px 13px; font-size: 12.5px; font-weight: 500;
+      transition: .14s ease; white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+    .btn.pri {
+      background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+    }
+    html.dark .btn.pri { color: #1b1510; }
+    .btn.pri:hover { opacity: .92; color: #fff; }
+    html.dark .btn.pri:hover { color: #1b1510; }
+    .btn.sm { padding: 4px 10px; font-size: 11.5px; }
+    .btn.active {
+      background: var(--accent); border-color: var(--accent); color: #fff;
+    }
+    html.dark .btn.active { color: #1b1510; }
+
+    /* Main 2-column workspace */
+    .layout {
+      max-width: 1380px; margin: 0 auto; padding: 18px 20px 60px;
+      display: grid; grid-template-columns: 316px minmax(0, 1fr); gap: 22px; align-items: start;
+    }
+
+    /* Left Sticky Rail */
+    .rail { position: sticky; top: 68px; display: flex; flex-direction: column; gap: 14px; }
+    .rail-title {
+      font-family: var(--serif); font-size: 24px; font-weight: 700; margin: 0 0 2px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 15px; padding: 14px; box-shadow: var(--shadow);
+    }
+    .micro {
+      font-size: 10.5px; font-weight: 700; letter-spacing: .08em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .card-hd {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;
+    }
+
+    /* Grade summary chips */
+    .chip-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+    .g-chip {
+      background: var(--subtle); border: 1px solid var(--border);
+      border-radius: 7px; padding: 3px 7px; font-size: 11px;
+      display: inline-flex; flex-direction: column; align-items: center; min-width: 39px;
+      font-variant-numeric: tabular-nums;
+    }
+    .g-chip .k { font-size: 8.5px; color: var(--muted); font-weight: 600; }
+    .g-chip .v { font-weight: 800; color: var(--ink); line-height: 1.15; }
+
+    /* Grade Editor */
+    .subj-block { margin-bottom: 9px; }
+    .subj-label { font-size: 12px; font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .subj-label select {
+      font-size: 11.5px; padding: 2px 6px; border-radius: 6px;
+      border: 1px solid var(--border-hi); background: var(--surface);
+    }
+    .pill-group { display: flex; flex-wrap: nowrap; gap: 3px; }
+    .g-pill {
+      flex: 1; cursor: pointer; border: 1px solid var(--border); background: var(--surface);
+      border-radius: 6px; padding: 4px 0; font-size: 11px; font-weight: 600;
+      text-align: center; transition: .12s;
+    }
+    .g-pill:hover { border-color: var(--accent); }
+    .g-pill.on {
+      background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700;
+    }
+    html.dark .g-pill.on { color: #1b1510; }
+    .g-pill:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* Planner slots */
+    .slot-item {
+      display: flex; align-items: center; gap: 8px;
+      border: 1px solid var(--border); background: var(--surface);
+      border-radius: 10px; padding: 8px 9px; margin-bottom: 7px;
+      transition: .12s;
+    }
+    .slot-item:last-child { margin-bottom: 0; }
+    .slot-item.empty {
+      border-style: dashed; background: transparent; color: var(--dim); font-size: 12px; cursor: pointer;
+    }
+    .slot-item.empty:hover { border-color: var(--accent); color: var(--accent-ink); }
+    .slot-badge {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 800;
+      min-width: 28px; height: 24px; border-radius: 6px;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .st-safe { background: var(--safe-bg); color: var(--safe-ink); }
+    .st-warn { background: var(--warn-bg); color: var(--warn-ink); }
+    .st-risk { background: var(--risk-bg); color: var(--risk-ink); }
+    .st-stone { background: var(--stone-bg); color: var(--stone-ink); }
+    .slot-mid { flex: 1; min-width: 0; cursor: pointer; }
+    .slot-code { font-family: var(--mono); font-size: 11px; font-weight: 700; }
+    .slot-name { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .slot-acts { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+    .icon-btn {
+      cursor: pointer; border: none; background: transparent; color: var(--dim);
+      font-size: 12px; padding: 1px 3px; border-radius: 4px; line-height: 1;
+    }
+    .icon-btn:hover { background: var(--subtle); color: var(--ink); }
+    .slot-divider {
+      font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--dim);
+      margin: 8px 0 6px; text-transform: uppercase;
+    }
+
+    /* Right Workspace */
+    .ws-top {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;
+    }
+    .seg-tabs {
+      display: inline-flex; background: var(--subtle); border: 1px solid var(--border);
+      border-radius: 999px; padding: 3px; gap: 2px;
+    }
+    .seg-tab {
+      cursor: pointer; border: none; background: transparent; color: var(--muted);
+      border-radius: 999px; padding: 7px 15px; font-size: 13px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .seg-tab.on {
+      background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(44,30,24,.1);
+    }
+    .count-pill {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+      background: var(--accent-soft); color: var(--accent-ink); padding: 1px 6px; border-radius: 999px;
+    }
+
+    /* Browse Toolbar & Table */
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px;
+    }
+    .search-input {
+      flex: 1; min-width: 240px;
+      background: var(--card); border: 1px solid var(--border-hi);
+      border-radius: 10px; padding: 9px 13px; font-size: 13.5px;
+    }
+    .search-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .seg-mini {
+      display: inline-flex; border: 1px solid var(--border-hi); border-radius: 8px; overflow: hidden; background: var(--surface);
+    }
+    .seg-mini button {
+      border: none; background: transparent; padding: 7px 11px; font-size: 12px; cursor: pointer; color: var(--muted); font-weight: 600;
+    }
+    .seg-mini button.on { background: var(--accent); color: #fff; }
+    html.dark .seg-mini button.on { color: #1b1510; }
+
+    .filters {
+      display: flex; flex-direction: column; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 12px; margin-bottom: 12px;
+    }
+    .filter-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .f-pill {
+      cursor: pointer; border: 1px solid var(--border); background: var(--card);
+      border-radius: 999px; padding: 3px 10px; font-size: 11.5px; color: var(--muted);
+    }
+    .f-pill:hover { border-color: var(--accent); }
+    .f-pill.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    html.dark .f-pill.on { color: #1b1510; }
+
+    .tbl-wrap {
+      overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--card);
+    }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    thead th {
+      position: sticky; top: 0; background: var(--surface);
+      font-size: 10.5px; font-weight: 700; letter-spacing: .05em; color: var(--muted);
+      text-transform: uppercase; padding: 10px 9px; border-bottom: 1px solid var(--border);
+      text-align: right; cursor: pointer; user-select: none; white-space: nowrap;
+    }
+    thead th:first-child { text-align: left; }
+    thead th:nth-child(2) { text-align: center; }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; cursor: pointer; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface); }
+    tbody tr.selected { background: var(--accent-soft); }
+    tbody td { padding: 10px 9px; font-size: 12.5px; text-align: right; vertical-align: middle; }
+    tbody td:first-child { text-align: left; max-width: 390px; }
+    tbody td:nth-child(2) { text-align: center; white-space: nowrap; }
+
+    .prog-line1 { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 3px; }
+    .prog-code { font-family: var(--mono); font-weight: 800; font-size: 12.5px; }
+    .prog-zh { font-size: 13px; font-weight: 600; line-height: 1.3; }
+    .prog-en { font-size: 11px; color: var(--muted); line-height: 1.25; }
+    .pill {
+      display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 600;
+      padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+    }
+    .diff-val { font-family: var(--mono); font-size: 12px; font-weight: 700; }
+    .diff-sub { font-family: var(--mono); font-size: 10.5px; }
+    .pos { color: var(--safe-ink); }
+    .neg { color: var(--risk-ink); }
+    .score-inline {
+      font-family: var(--mono); font-weight: 800; font-size: 12.5px;
+      border-bottom: 1px dashed var(--border-hi); cursor: text; padding: 1px 2px;
+    }
+
+    /* Analysis Tab */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 13px 14px; box-shadow: var(--shadow);
+    }
+    .kpi .kl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .kpi .kv { font-family: var(--mono); font-size: 27px; font-weight: 800; margin: 4px 0 2px; line-height: 1.05; }
+    .kpi .ks { font-size: 11px; color: var(--dim); }
+
+    .alert-box {
+      background: var(--warn-bg); border: 1px solid color-mix(in srgb, var(--warn-ink) 32%, transparent);
+      color: var(--warn-ink); border-radius: 12px; padding: 10px 14px; font-size: 12.5px; margin-bottom: 12px;
+      display: flex; align-items: flex-start; gap: 8px; line-height: 1.5;
+    }
+    .alert-box.bad {
+      background: var(--risk-bg); border-color: color-mix(in srgb, var(--risk-ink) 32%, transparent); color: var(--risk-ink);
+    }
+    .alert-box.ok {
+      background: var(--safe-bg); border-color: color-mix(in srgb, var(--safe-ink) 32%, transparent); color: var(--safe-ink);
+    }
+
+    .band-card {
+      display: grid; grid-template-columns: 40px minmax(0, 1.3fr) 210px 104px; gap: 12px; align-items: center;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 9px;
+      box-shadow: var(--shadow);
+    }
+    .range-bar { position: relative; height: 36px; display: flex; align-items: center; padding-bottom: 10px; }
+    .rb-track { width: 100%; height: 6px; border-radius: 99px; background: var(--subtle); position: relative; }
+    .rb-span { position: absolute; top: 0; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 38%, transparent); }
+    .rb-tick { position: absolute; top: -4px; width: 2px; height: 14px; background: var(--muted); }
+    .rb-tick.med { background: var(--ink); height: 16px; top: -5px; }
+    .rb-dot {
+      position: absolute; top: -4px; width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid var(--card); transform: translateX(-50%); box-shadow: 0 1px 4px rgba(0,0,0,.3);
+    }
+    .rb-labels {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      display: flex; justify-content: space-between; font-family: var(--mono); font-size: 9px; color: var(--dim);
+    }
+
+    .viz-row {
+      display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: center;
+    }
+    .bar-row { margin-bottom: 9px; }
+    .bar-meta { display: flex; justify-content: space-between; font-size: 11.5px; font-family: var(--mono); margin-bottom: 3px; }
+    .bar-track { height: 10px; background: var(--subtle); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width .22s ease; }
+
+    .swap-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+    }
+    .swap-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .swap-scores {
+      display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11.5px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px;
+    }
+
+    /* Fundamental & AI Memo Styles */
+    .fund-strip {
+      display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; align-items: center;
+      font-family: var(--mono); font-size: 10px; color: var(--muted);
+    }
+    .ai-card {
+      background: var(--card); border: 1px solid var(--border-hi); border-radius: 14px;
+      padding: 15px; margin-top: 14px; box-shadow: var(--shadow);
+    }
+    .ai-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .ai-input {
+      flex: 1; min-width: 210px; background: var(--surface); border: 1px solid var(--border-hi);
+      border-radius: 8px; padding: 7px 10px; font-size: 12.5px;
+    }
+    .ai-input:focus { outline: none; border-color: var(--accent); }
+    .ai-out {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+      padding: 13px 15px; font-size: 13px; line-height: 1.65; color: var(--ink);
+      margin-top: 10px; display: none;
+    }
+    .ai-out h3 { font-family: var(--serif); font-size: 14.5px; margin: 12px 0 5px; color: var(--accent-ink); }
+    .ai-out h3:first-child { margin-top: 0; }
+    .ai-out ul { margin: 4px 0 8px 18px; padding: 0; }
+    .ai-out li { margin-bottom: 3px; }
+    .ai-out code { font-family: var(--mono); font-size: 11.5px; background: var(--card); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border); }
+    .ai-meta { font-family: var(--mono); font-size: 10.5px; color: var(--dim); margin-top: 8px; }
+
+    details.adv {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-top: 14px;
+    }
+    details.adv summary {
+      cursor: pointer; padding: 12px 15px; font-size: 12.5px; font-weight: 600; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center; list-style: none;
+    }
+    details.adv[open] summary { border-bottom: 1px solid var(--border); color: var(--ink); }
+    .adv-body { padding: 14px; }
+    .adv-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .ctrl-box { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 9px 11px; font-size: 12px; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); margin-top: 4px; }
+
+    footer {
+      max-width: 1380px; margin: 0 auto; padding: 0 20px 36px;
+      font-size: 11.5px; color: var(--dim); text-align: center; line-height: 1.6;
+    }
+    footer a { color: var(--muted); }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 600; z-index: 99; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+    }
+
+    @media (max-width: 1020px) {
+      .layout { grid-template-columns: 1fr; }
+      .rail { position: static; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .band-card { grid-template-columns: 36px 1fr; }
+      .viz-row, .swap-grid, .adv-controls { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span>🎓 JUPAS RiskLab <span class="yr">2026</span></span>
+      <span class="subpill">PORTFOLIO · MONTE CARLO</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn sm" onclick="loadPreset('all_eng')">惨案：3个工程全押</button>
+      <button class="btn sm" onclick="loadPreset('hedged')">对冲：冲+稳+低相关</button>
+      <button class="btn sm" onclick="copyShareLink()">复制分享链接</button>
+      <button class="btn sm" id="themeBtn" onclick="toggleTheme()">🌙 深色</button>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- LEFT STICKY SIDEBAR -->
+  <aside class="rail">
+    <h2 class="rail-title">我的档案</h2>
+
+    <!-- DSE Grades Card -->
+    <div class="card">
+      <div class="card-hd">
+        <span class="micro">INPUT YOUR DSE GRADES</span>
+        <button class="btn sm" id="editGradesBtn" onclick="toggleGradeEdit()">编辑</button>
+      </div>
+      <div id="gradesSummary"></div>
+      <div id="gradesEditor" style="display:none; margin-top:10px;"></div>
+    </div>
+
+    <!-- Programme Choices Planner -->
+    <div class="card">
+      <div class="card-hd">
+        <span class="micro">PROGRAMME CHOICES <span class="count-pill" id="choiceCount">0</span></span>
+        <button class="btn sm" onclick="clearAllChoices()">清空</button>
+      </div>
+      <div id="plannerSlots"></div>
+      <button class="btn" style="width:100%; margin-top:10px; border-style:dashed;" onclick="focusBrowseSearch()">
+        + 去目录搜编号/关键词添加
+      </button>
+    </div>
+  </aside>
+
+  <!-- RIGHT FLUID WORKSPACE -->
+  <main>
+    <div class="ws-top">
+      <div class="seg-tabs">
+        <button class="seg-tab" id="tabAnalysis" onclick="switchTab('analysis')">
+          组合分析 <span class="count-pill" id="tabRiskPill">--</span>
+        </button>
+        <button class="seg-tab on" id="tabBrowse" onclick="switchTab('browse')">
+          浏览目录 <span class="count-pill" id="tabBrowseCount">433</span>
+        </button>
+      </div>
+      <div style="font-size:12px; color:var(--muted); font-family:var(--mono);" id="rawBestSummary">Best-5: --</div>
+    </div>
+
+    <!-- VIEW 1: BROWSE 433 PROGRAMMES -->
+    <section id="paneBrowse">
+      <div class="card">
+        <div class="card-hd">
+          <div>
+            <span class="micro">SELECT PROGRAMME(S)</span>
+            <span id="shownCountText" style="font-size:12px; color:var(--muted); margin-left:8px;">433 of 433 shown</span>
+          </div>
+          <span style="font-size:11.5px; color:var(--muted);">点任意行即可加入 / 移出 Band A–B</span>
+        </div>
+
+        <div class="toolbar">
+          <input class="search-input" id="searchInput" type="search"
+            placeholder="搜编号、中英文名、简称：如 JS4412 · JS5240 · 计算机 · 护理 · BBA · engineering · law"
+            oninput="renderBrowse()" />
+          <div class="seg-mini">
+            <button id="btnPts" class="on" onclick="setDiffMode('pts')">分差</button>
+            <button id="btnPct" onclick="setDiffMode('pct')">% 差值</button>
+          </div>
+          <button class="btn" id="filterToggleBtn" onclick="toggleFilters()">筛选 ▾</button>
+        </div>
+
+        <div class="filters" id="filterBox">
+          <div class="filter-row">
+            <span class="micro" style="min-width:38px;">院校</span>
+            <div id="uniFilters" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
+          </div>
+          <div class="filter-row">
+            <span class="micro" style="min-width:38px;">板块</span>
+            <div id="secFilters" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
+          </div>
+          <div class="filter-row" style="gap:10px; padding-top:2px;">
+            <label style="font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+              <input type="checkbox" id="chkSelected" onchange="renderBrowse()" /> 只看已选
+            </label>
+            <label style="font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+              <input type="checkbox" id="chkAboveLq" onchange="renderBrowse()" /> 只看 ≥ LQ
+            </label>
+            <label style="font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+              <input type="checkbox" id="chkFlex" onchange="renderBrowse()" /> 支持弹性收生
+            </label>
+            <label style="font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">
+              <input type="checkbox" id="chkNoIntv" onchange="renderBrowse()" /> 免面试
+            </label>
+          </div>
+        </div>
+
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th onclick="setSort('code')">课程 / 编号 / 标签 <span id="sort-code">↑</span></th>
+                <th onclick="setSort('uni')">学校 <span id="sort-uni"></span></th>
+                <th onclick="setSort('score')">我的分 <span id="sort-score"></span></th>
+                <th onclick="setSort('band')">分档 <span id="sort-band"></span></th>
+                <th onclick="setSort('lq')">LQ 差值 <span id="sort-lq"></span></th>
+                <th onclick="setSort('med')">MEDIAN 差值 <span id="sort-med"></span></th>
+                <th onclick="setSort('uq')">UQ 差值 <span id="sort-uq"></span></th>
+              </tr>
+            </thead>
+            <tbody id="browseBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: PORTFOLIO RISK ANALYSIS -->
+    <section id="paneAnalysis" style="display:none;">
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kl">Band A 三个全炸（真实相关）</div>
+          <div class="kv" id="kpiWipeout">--%</div>
+          <div class="ks" id="kpiWipeoutSub">10,000 次蒙特卡洛模拟</div>
+        </div>
+        <div class="kpi">
+          <div class="kl">若误以为各自独立</div>
+          <div class="kv" id="kpiNaive" style="color:var(--muted);">--%</div>
+          <div class="ks" id="kpiGap">低估风险：--</div>
+        </div>
+        <div class="kpi">
+          <div class="kl">平均两两相关性 ρ̄</div>
+          <div class="kv" id="kpiRho">--</div>
+          <div class="ks" id="kpiRhoSub">板块分散程度</div>
+        </div>
+        <div class="kpi">
+          <div class="kl">Band A 至少录一个</div>
+          <div class="kv" id="kpiSafe" style="color:var(--safe-ink);">--%</div>
+          <div class="ks" id="kpiBest">最可能落点：--</div>
+        </div>
+      </div>
+
+      <div id="keyPointsBox"></div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-hd">
+          <span class="micro">BAND A · A1–A3（绝大多数录取来自这里）</span>
+          <span style="font-size:11.5px; color:var(--muted);">点分数可直接改成官网精确算分</span>
+        </div>
+        <div id="bandACards"></div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <div class="card-hd">
+          <span class="micro">相关性矩阵 &amp; 最终落点概率</span>
+          <span style="font-size:11.5px; color:var(--muted);">红色越深 = 越容易同年一起爆雷</span>
+        </div>
+        <div class="viz-row">
+          <canvas id="heatmapCanvas" width="260" height="210"></canvas>
+          <div id="outcomeBars"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hd">
+          <span class="micro">低相关稳健备选（一键替换 A3 对冲风险）</span>
+          <span style="font-size:11.5px; color:var(--muted);">从 433 个真实课程中筛选：不同板块 + 精确公式够稳</span>
+        </div>
+        <div class="swap-grid" id="swapGrid"></div>
+      </div>
+
+      <!-- DeepSeek AI Equity-Research Memo -->
+      <div class="ai-card">
+        <div class="card-hd">
+          <div>
+            <span class="micro" style="color:var(--accent-ink);">DEEPSEEK 志愿投研诊断 · AI ANALYST</span>
+            <span id="aiKeyStatus" class="pill st-stone" style="margin-left:6px;">探测后端 Key…</span>
+          </div>
+          <span style="font-size:11px; color:var(--muted);">本地代理或纯静态直连，Key 不上传任何第三方服务器</span>
+        </div>
+        <div class="ai-row">
+          <input class="ai-input" id="dsKeyInput" type="password" placeholder="sk-...（若服务器已配 DEEPSEEK_API_KEY 可留空）" oninput="onDsKeyInput()" />
+          <select id="dsModel" style="padding:7px 9px; border-radius:8px; border:1px solid var(--border-hi); background:var(--surface); font-family:var(--mono); font-size:12px;">
+            <option value="deepseek-chat">deepseek-chat (快)</option>
+            <option value="deepseek-reasoner">deepseek-reasoner (R1)</option>
+          </select>
+          <label style="font-size:11.5px; color:var(--muted); display:inline-flex; align-items:center; gap:4px; cursor:pointer;">
+            <input type="checkbox" id="dsRemember" onchange="onDsKeyInput()" /> 记住在本机浏览器
+          </label>
+        </div>
+        <div class="ai-row">
+          <input class="ai-input" id="dsNoteInput" type="text" placeholder="可选偏好：例如“喜欢写代码但不想爆专业，可接受城大/理大”" />
+          <button class="btn pri" id="dsRunBtn" onclick="runDeepSeek()">生成投研诊断</button>
+        </div>
+        <div class="ai-out" id="aiOutput"></div>
+        <div class="ai-meta" id="aiMeta"></div>
+      </div>
+
+      <details class="adv">
+        <summary>
+          <span>▸ 高级参数 / 肥尾分布 / 极端压力测试</span>
+          <span id="advBadge" style="font-family:var(--mono); font-size:11px;">Student-t(df=4) · 肥尾</span>
+        </summary>
+        <div class="adv-body">
+          <div class="adv-controls">
+            <div class="ctrl-box">
+              <div style="margin-bottom:6px; font-weight:600;">冲击分布模型</div>
+              <div style="display:flex; gap:6px;">
+                <button id="btnNormal" class="btn sm" onclick="setDist('normal')" style="flex:1;">正态</button>
+                <button id="btnFatTail" class="btn sm active" onclick="setDist('t4')" style="flex:1;">肥尾 t(4)</button>
+              </div>
+            </div>
+            <div class="ctrl-box">
+              <div style="display:flex; justify-content:space-between;">
+                <span>全港大盘冲击</span>
+                <span id="lblMkt" style="font-family:var(--mono); font-weight:700;">0.0σ</span>
+              </div>
+              <input type="range" id="mktShock" min="-2" max="2.5" step="0.1" value="0" oninput="onShock()" />
+            </div>
+            <div class="ctrl-box">
+              <div style="display:flex; justify-content:space-between;">
+                <span>工程/CS 板块冲击</span>
+                <span id="lblEng" style="font-family:var(--mono); font-weight:700;">0.0σ</span>
+              </div>
+              <input type="range" id="engShock" min="-2" max="3" step="0.1" value="0" oninput="onShock()" />
+            </div>
+          </div>
+
+          <div class="viz-row" style="grid-template-columns: 1fr 1fr; align-items:start;">
+            <div>
+              <div class="micro" style="margin-bottom:6px;">5 种极端情景压力测试</div>
+              <div class="tbl-wrap">
+                <table>
+                  <thead><tr><th>情景</th><th>A1</th><th>A2</th><th>A3</th><th>全炸</th></tr></thead>
+                  <tbody id="stressBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <div class="micro" style="margin-bottom:6px;">Z-Score 分布尾图（竖线右侧 = 落选尾部）</div>
+              <canvas id="distCanvas" width="460" height="190" style="width:100%;"></canvas>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+  </main>
+</div>
+
+<footer>
+  433 课程与 22 院校往年统计来源：<a href="https://github.com/lumina-ai-edu/hkdse-jupas-open-data" target="_blank">Lumina AI Open Data (MIT)</a> ·
+  交互灵感致谢 <a href="https://github.com/JUPASCal/JUPASCal.github.io" target="_blank">JUPASCal</a>。<br/>
+  纯本地计算，成绩仅保存在你的浏览器 / URL Hash；标记「~估算」的课程因公开简表未展开校内隐藏权重，请以大学官方计分器为准并点击分值手动覆盖。
+</footer>
+<div class="toast" id="toast"></div>
+
+<script src="jupas_data.js"></script>
+<script>
+const GRADES = ['5**', '5*', '5', '4', '3', '2', '1', 'U'];
+const PT85 = { '5**': 8.5, '5*': 7, '5': 5.5, '4': 4, '3': 3, '2': 2, '1': 1, 'U': 0, '': 0 };
+const PT7  = { '5**': 7,   '5*': 6, '5': 5,   '4': 4, '3': 3, '2': 2, '1': 1, 'U': 0, '': 0 };
+const ELECTIVES = [
+  ['', '未选'],
+  ['PHY', '物理 Physics'], ['CHEM', '化学 Chemistry'], ['BIO', '生物 Biology'],
+  ['ICT', '资讯 ICT'], ['ECON', '经济 Economics'], ['BAFS', '企会财 BAFS'],
+  ['GEOG', '地理 Geography'], ['HIST', '历史 History'], ['CHIST', '中史'],
+  ['DAT', '设计 DAT'], ['TL', '科技与生活'], ['HMSC', '健康管理']
+];
+const SECTORS = {
+  ALL: { label: '全部', beta: 0, gamma: 0 },
+  ENG: { label: '工程/CS/AI', beta: 0.44, gamma: 0.78 },
+  BUS: { label: '商科/金融', beta: 0.42, gamma: 0.56 },
+  SCI: { label: '理科/数学', beta: 0.40, gamma: 0.58 },
+  MED: { label: '医护/健康', beta: 0.38, gamma: 0.65 },
+  ARC: { label: '建筑/设计', beta: 0.40, gamma: 0.58 },
+  LAW: { label: '法律', beta: 0.40, gamma: 0.64 },
+  ART: { label: '文社/传媒/教育', beta: 0.36, gamma: 0.52 }
+};
+const UNIS = ['All', 'HKU', 'CUHK', 'HKUST', 'CityU', 'PolyU', 'HKBU', 'LingU', 'EdUHK', 'HKMU', 'Other'];
+
+const DATA = window.JUPAS_DATA || [];
+const UNI_META = window.UNI_META || {};
+const BY_CODE = Object.fromEntries(DATA.map(p => [p.code.toUpperCase(), p]));
+
+function getFundamentals(p) {
+  const txt = `${p.zh} ${p.en} ${p.disc}`.toLowerCase();
+  const isMoat = /(medicine|mbchb|dentistry|dental|nursing|pharmacy|physiotherap|occupational|social work|llb|laws|surveying|civil eng|architect|医|牙|护理|药剂|社工|法律|测量|土木|建筑)/.test(txt);
+  const isOption = /(broad-based|scheme|majors:|大类|主修：|组合课程|extended major|延伸主修)/.test(txt);
+  const sigma = getSigma(p);
+  const relVol = p.med && p.med > 0 ? sigma / p.med : 0;
+  const volTag = relVol >= 0.08 ? { label: '高波', cls: 'st-risk' }
+               : relVol >= 0.045 ? { label: '中波', cls: 'st-warn' }
+               : { label: '低波', cls: 'st-safe' };
+  const um = UNI_META[p.uni] || null;
+  const tags = [];
+  if (isMoat) tags.push({ label: 'MOAT 牌照/硬壁垒', cls: 'st-safe' });
+  if (isOption) tags.push({ label: 'OPTION 大类期权', cls: 'st-stone' });
+  tags.push({ label: `VOL ${volTag.label}`, cls: volTag.cls });
+  const gesTxt = um && um.ges_mo
+    ? `校级${um.ges_yr}起薪 HK$${(um.ges_mo/1000).toFixed(1)}k/月 · 就业${um.ges_emp}% · QS ${um.qs || '—'}`
+    : (um && um.qs ? `QS ${um.qs}` : '');
+  return { isMoat, isOption, volTag, um, tags, gesTxt };
+}
+
+let grades = {
+  CHI: '4', ENG: '5', MATH: '5*', CSD: 'A', MTYPE: 'M2', M12: '5',
+  E1_SUB: 'PHY', E1: '5',
+  E2_SUB: 'CHEM', E2: '4',
+  E3_SUB: '', E3: ''
+};
+let choices = ['JS5240', 'JS4412', 'JS1201']; // A1..A3..B4..B6
+let overrides = {}; // code -> number
+let activeTab = 'browse';
+let editGradesOpen = false;
+let filterUni = 'All';
+let filterSec = 'ALL';
+let diffMode = 'pts';
+let sortKey = 'code';
+let sortAsc = true;
+let distMode = 't4';
+let rngSeed = 20261229;
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.style.display = 'none'; }, 2200);
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.classList.toggle('dark');
+  document.getElementById('themeBtn').textContent = dark ? '☀ 浅色' : '🌙 深色';
+  localStorage.setItem('jupas_theme', dark ? 'dark' : 'light');
+  renderAnalysis();
+}
+
+function saveHash() {
+  try {
+    const payload = { g: grades, c: choices, o: overrides };
+    location.hash = 'b=' + btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  } catch {}
+}
+
+function loadHash() {
+  try {
+    if (location.hash.startsWith('#b=')) {
+      const parsed = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(3)))));
+      if (parsed.g) grades = { ...grades, ...parsed.g };
+      if (Array.isArray(parsed.c)) choices = parsed.c.filter(c => BY_CODE[c]);
+      if (parsed.o) overrides = parsed.o;
+    }
+  } catch {}
+}
+
+function copyShareLink() {
+  saveHash();
+  navigator.clipboard.writeText(location.href).then(
+    () => toast('已复制分析链接（成绩仅编在本地 URL 里）'),
+    () => toast('请直接复制浏览器地址栏链接')
+  );
+}
+
+function getSubjects(scale85) {
+  const t = scale85 ? PT85 : PT7;
+  const list = [
+    { key: 'CHI', label: 'CHI', g: grades.CHI, pt: t[grades.CHI] || 0 },
+    { key: 'ENG', label: 'ENG', g: grades.ENG, pt: t[grades.ENG] || 0 },
+    { key: 'MATH', label: 'MATH', g: grades.MATH, pt: t[grades.MATH] || 0 }
+  ];
+  if (grades.M12 && grades.M12 !== 'U') list.push({ key: 'M12', label: grades.MTYPE || 'M2', g: grades.M12, pt: t[grades.M12] || 0 });
+  for (let i = 1; i <= 3; i++) {
+    const s = grades[`E${i}_SUB`], g = grades[`E${i}`];
+    if (s && g && g !== 'U') list.push({ key: s, label: s, g, pt: t[g] || 0 });
+  }
+  return list;
+}
+
+function parseMultipliers(formula) {
+  const f = (formula || '').toLowerCase();
+  const mults = {};
+  const setMax = (k, v) => { if (!mults[k] || v > mults[k]) mults[k] = v; };
+  let m;
+  const patA = /([a-z0-9/]+)\s*[x×]\s*(\d+(?:\.\d+)?)/gi;
+  while ((m = patA.exec(f)) !== null) {
+    const w = parseFloat(m[2]); if (w < 1 || w > 3) continue;
+    for (const raw of m[1].split('/')) {
+      if (raw.includes('eng')) setMax('ENG', w);
+      else if (raw.includes('chi')) setMax('CHI', w);
+      else if (raw.includes('m1') || raw.includes('m2')) setMax('M12', w);
+      else if (raw.includes('math')) setMax('MATH', w);
+      else if (raw.includes('phy')) setMax('PHY', w);
+      else if (raw.includes('chem')) setMax('CHEM', w);
+      else if (raw.includes('bio')) setMax('BIO', w);
+      else if (raw.includes('ict')) setMax('ICT', w);
+      else if (raw.includes('econ')) setMax('ECON', w);
+      else if (raw.includes('bafs')) setMax('BAFS', w);
+      else if (raw.includes('geog')) setMax('GEOG', w);
+      else if (raw.includes('chist')) setMax('CHIST', w);
+      else if (raw.includes('hist')) setMax('HIST', w);
+      else if (raw.includes('dat')) setMax('DAT', w);
+      else if (raw.includes('tl')) setMax('TL', w);
+      else if (raw.includes('hmsc')) setMax('HMSC', w);
+    }
+  }
+  const patB = /(\d+(?:\.\d+)?)\s*[x×]\s*(eng|chi|math|m1\/m2|best\s*sci)/gi;
+  while ((m = patB.exec(f)) !== null) {
+    const w = parseFloat(m[1]); if (w < 1 || w > 3) continue;
+    const tok = m[2].replace(/\s+/g, '');
+    if (tok.includes('eng')) setMax('ENG', w);
+    else if (tok.includes('chi')) setMax('CHI', w);
+    else if (tok.includes('m1')) setMax('M12', w);
+    else if (tok.includes('math')) setMax('MATH', w);
+    else if (tok.includes('bestsci')) { setMax('PHY', w); setMax('CHEM', w); setMax('BIO', w); }
+  }
+  return mults;
+}
+
+function calcProgScore(p) {
+  const is85 = ['hku_weighted', 'cuhk_weighted', 'hkust_weighted', 'polyu_weighted', 'cityu_weighted'].includes(p.stype);
+  const subs = getSubjects(is85);
+  const n = p.mode === 'best6' ? 6 : p.mode === 'best4' ? 4 : 5;
+  const fLow = (p.formula || '').toLowerCase();
+  const mults = parseMultipliers(p.formula);
+  const hasExplicit = Object.keys(mults).length > 0;
+
+  const run = (mMap, bonus6 = 0) => {
+    const ws = subs.map(s => ({ key: s.key, v: s.pt * (mMap[s.key] || 1) }));
+    const req = new Set();
+    if (fLow.includes('include eng') || fLow.includes('english must be included')) req.add('ENG');
+    if (fLow.includes('chinese and english must')) { req.add('CHI'); req.add('ENG'); }
+    const picked = [], rest = [];
+    for (const w of ws) (req.has(w.key) ? picked : rest).push(w);
+    rest.sort((a, b) => b.v - a.v);
+    while (picked.length < n && rest.length) picked.push(rest.shift());
+    let sum = picked.reduce((a, b) => a + b.v, 0);
+    if (bonus6 > 0 && rest.length) sum += rest[0].v * bonus6;
+    return sum;
+  };
+
+  if (hasExplicit) {
+    const bonus = fLow.includes('6th') ? 0.1 : fLow.includes('7th') ? 0.1 : 0;
+    const sc = run(mults, bonus);
+    if (p.med != null && p.med >= 100 && sc < 90) {
+      return { score: Math.round(sc * 7.2 * 10) / 10, exact: false, note: 'PolyU 内部放大制，估算' };
+    }
+    return { score: Math.round(sc * 100) / 100, exact: true, note: '按公开权重公式算分' };
+  }
+
+  const maxUnw = n * (is85 ? 8.5 : 7);
+  const raw = run({}, fLow.includes('6th subject bonus') ? 0.1 : 0);
+  const hiddenWeight =
+    (p.uni === 'CityU' && p.med != null && p.med >= 34) ||
+    (p.uni === 'HKUST' && p.med != null && p.med >= 36) ||
+    (p.uni === 'PolyU' && p.med != null && p.med >= 100);
+  if (!hiddenWeight && (!p.med || p.med <= maxUnw * 0.92)) {
+    return { score: Math.round(raw * 100) / 100, exact: true, note: is85 ? 'Best-5 (8.5分制)' : 'Best-5 (7分制)' };
+  }
+  if (p.uni === 'PolyU' || (p.med != null && p.med >= 100)) {
+    const pm = { ENG: 10, MATH: 10, M12: 7, PHY: 7, CHEM: 7, BIO: 7, ICT: 7, CHI: 5, ECON: 5, BAFS: 5 };
+    return { score: Math.round(run(pm, 0) * 10) / 10, exact: false, note: 'PolyU 内部乘数未展开，估算' };
+  }
+  const stem = (p.sec === 'ENG' || p.sec === 'SCI')
+    ? (p.uni === 'HKUST' ? { ENG: 1.5, MATH: 2.0, M12: 1.5, PHY: 1.5, CHEM: 1.5, BIO: 1.25, ICT: 1.5 }
+                          : { ENG: 1.5, MATH: 1.75, M12: 1.5, PHY: 1.5, CHEM: 1.25, BIO: 1.25, ICT: 1.5 })
+    : { ENG: 1.5, MATH: 1.5, M12: 1.25 };
+  return { score: Math.round(run(stem, p.uni === 'HKUST' ? 0.18 : 0) * 100) / 100, exact: false, note: `${p.uni} 内部权重未展开，估算` };
+}
+
+function getEffectiveScore(p) {
+  if (overrides[p.code] != null) return { score: overrides[p.code], exact: true, overridden: true, note: '已手动填写精确分' };
+  return { ...calcProgScore(p), overridden: false };
+}
+
+function getBand(p, sc) {
+  if (p.med == null) return { label: '无往年分', cls: 'st-stone', rank: 0 };
+  if (p.uq != null && sc >= p.uq) return { label: 'Above UQ', cls: 'st-safe', rank: 4 };
+  if (sc >= p.med) return { label: 'Above Median', cls: 'st-safe', rank: 3 };
+  if (p.lq != null && sc >= p.lq) return { label: 'Above LQ', cls: 'st-warn', rank: 2 };
+  if (p.lq != null && sc < p.lq) return { label: 'Below LQ', cls: 'st-risk', rank: 1 };
+  return { label: 'Below Median', cls: 'st-risk', rank: 1 };
+}
+
+function getSigma(p) {
+  let iqr;
+  if (p.med != null && p.lq != null && p.uq != null && p.uq > p.lq) iqr = p.uq - p.lq;
+  else if (p.med != null && p.lq != null && p.med > p.lq) iqr = (p.med - p.lq) * 2;
+  else if (p.med != null && p.med >= 100) iqr = 12;
+  else iqr = 2.6;
+  return Math.max(0.7, iqr / 1.349);
+}
+
+// Monte Carlo Engine
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function randNorm(rng) {
+  let u = 0, v = 0; while (u === 0) u = rng(); while (v === 0) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function randFactor(rng, mode) {
+  const z = randNorm(rng);
+  if (mode === 'normal') return z;
+  let c = 0; for (let k = 0; k < 4; k++) { const g = randNorm(rng); c += g * g; }
+  return (z / Math.sqrt(c / 4)) / Math.sqrt(2);
+}
+
+function buildBandAStats() {
+  return [0, 1, 2].map(i => {
+    const code = choices[i];
+    if (!code) return null;
+    const p = BY_CODE[code];
+    if (!p || p.med == null) return null;
+    const eff = getEffectiveScore(p);
+    const sigma = getSigma(p);
+    const sec = SECTORS[p.sec] || SECTORS.ART;
+    let b = sec.beta, g = sec.gamma;
+    const sq = b * b + g * g;
+    if (sq > 0.96) { const s = Math.sqrt(0.96 / sq); b *= s; g *= s; }
+    return { p, eff, sigma, beta: b, gamma: g, idio: Math.sqrt(Math.max(0, 1 - b * b - g * g)), zMargin: (eff.score - p.med) / sigma };
+  });
+}
+
+function corrMatrix(stats) {
+  const m = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) {
+    if (!stats[i] || !stats[j]) { m[i][j] = m[j][i] = 0; continue; }
+    const same = stats[i].p.sec === stats[j].p.sec ? 1 : 0;
+    m[i][j] = m[j][i] = Math.min(0.98, stats[i].beta * stats[j].beta + stats[i].gamma * stats[j].gamma * same);
+  }
+  return m;
+}
+
+function runMC(stats, trials, mktShock, engShock, boost, mode, seed) {
+  const rng = makeRng(seed);
+  const hit = [0, 0, 0], best = [0, 0, 0, 0], zSamples = [[], [], []];
+  const keys = Object.keys(SECTORS).filter(k => k !== 'ALL');
+  for (let t = 0; t < trials; t++) {
+    const fMkt = randFactor(rng, mode) + mktShock;
+    const fSec = {};
+    for (const k of keys) fSec[k] = randFactor(rng, mode) + (k === 'ENG' ? engShock : 0);
+    let got = -1;
+    for (let i = 0; i < 3; i++) {
+      const st = stats[i]; if (!st) continue;
+      const z = (st.beta * fMkt + st.gamma * fSec[st.p.sec] + st.idio * randFactor(rng, mode)) * boost;
+      if (z <= st.zMargin) { hit[i]++; if (got === -1) got = i; }
+      if (t < 1800) zSamples[i].push(z);
+    }
+    if (got === -1) best[3]++; else best[got]++;
+  }
+  const pHit = hit.map(x => x / trials);
+  const pBest = best.map(x => x / trials);
+  const pNaive = [0, 1, 2].reduce((acc, i) => stats[i] ? acc * (1 - pHit[i]) : acc, 1);
+  return { pHit, pBest, pWipeout: pBest[3], pNaive, zSamples };
+}
+
+/* Render Sidebar Grades */
+function renderGrades() {
+  const b5_7 = getSubjects(false).map(x => x.pt).sort((a, b) => b - a).slice(0, 5).reduce((a, b) => a + b, 0);
+  const b5_85 = getSubjects(true).map(x => x.pt).sort((a, b) => b - a).slice(0, 5).reduce((a, b) => a + b, 0);
+  document.getElementById('rawBestSummary').textContent = `Best-5: ${b5_7.toFixed(0)} (7分制) · ${b5_85.toFixed(1)} (8.5分制)`;
+
+  const chips = [
+    { k: 'CHI', v: grades.CHI }, { k: 'ENG', v: grades.ENG }, { k: 'MATH', v: grades.MATH },
+    { k: 'CSD', v: grades.CSD },
+    ...(grades.M12 && grades.M12 !== 'U' ? [{ k: grades.MTYPE, v: grades.M12 }] : []),
+    ...[1, 2, 3].map(i => ({ k: grades[`E${i}_SUB`], v: grades[`E${i}`] })).filter(x => x.k && x.v && x.v !== 'U')
+  ];
+  document.getElementById('gradesSummary').innerHTML = `<div class="chip-strip">` +
+    chips.map(c => `<div class="g-chip"><span class="k">${c.k}</span><span class="v">${c.v}</span></div>`).join('') + `</div>`;
+
+  const ed = document.getElementById('gradesEditor');
+  ed.style.display = editGradesOpen ? 'block' : 'none';
+  document.getElementById('editGradesBtn').textContent = editGradesOpen ? '完成' : '编辑';
+  document.getElementById('editGradesBtn').className = editGradesOpen ? 'btn sm pri' : 'btn sm';
+  if (!editGradesOpen) return;
+
+  const mkPills = (field, cur, opts = GRADES) => `<div class="pill-group">` +
+    opts.map(g => `<button type="button" class="g-pill ${cur === g ? 'on' : ''}" onclick="setGrade('${field}','${g}')">${g}</button>`).join('') + `</div>`;
+
+  let html = `
+    <div class="subj-block"><div class="subj-label">中文</div>${mkPills('CHI', grades.CHI)}</div>
+    <div class="subj-block"><div class="subj-label">英文</div>${mkPills('ENG', grades.ENG)}</div>
+    <div class="subj-block"><div class="subj-label">数学 (必修)</div>${mkPills('MATH', grades.MATH)}</div>
+    <div class="subj-block"><div class="subj-label">公民与社会发展</div>${mkPills('CSD', grades.CSD, ['A', 'U'])}</div>
+    <div class="subj-block"><div class="subj-label">数学延伸部分
+      <select onchange="setGrade('MTYPE', this.value)"><option ${grades.MTYPE==='M1'?'selected':''}>M1</option><option ${grades.MTYPE==='M2'?'selected':''}>M2</option></select>
+    </div>${mkPills('M12', grades.M12)}</div>
+  `;
+  for (let i = 1; i <= 3; i++) {
+    const sk = `E${i}_SUB`, gk = `E${i}`;
+    html += `<div class="subj-block"><div class="subj-label">选修 ${i}
+      <select onchange="setGrade('${sk}', this.value)">
+        ${ELECTIVES.map(([k, l]) => `<option value="${k}" ${grades[sk]===k?'selected':''}>${l}</option>`).join('')}
+      </select>
+    </div>${mkPills(gk, grades[gk])}</div>`;
+  }
+  ed.innerHTML = html;
+}
+
+function toggleGradeEdit() {
+  editGradesOpen = !editGradesOpen;
+  renderGrades();
+}
+function setGrade(k, v) {
+  grades[k] = v;
+  saveHash();
+  refreshAll();
+}
+
+/* Render Planner Slots */
+function slotLabel(i) { return (i < 3 ? 'A' : 'B') + (i + 1); }
+
+function renderPlanner() {
+  document.getElementById('choiceCount').textContent = choices.length;
+  const maxSlots = Math.max(3, choices.length + (choices.length < 6 ? 1 : 0));
+  let html = '';
+  for (let i = 0; i < Math.min(maxSlots, 6); i++) {
+    if (i === 3) html += `<div class="slot-divider">Band B · 后备（较少流转到此）</div>`;
+    const code = choices[i];
+    if (!code) {
+      html += `<div class="slot-item empty" onclick="focusBrowseSearch()"><span class="slot-badge st-stone">${slotLabel(i)}</span><span>空槽位 · 点去目录选专业</span></div>`;
+      continue;
+    }
+    const p = BY_CODE[code];
+    const eff = getEffectiveScore(p);
+    const band = getBand(p, eff.score);
+    const badgeCls = band.rank >= 3 ? 'st-safe' : band.rank === 2 ? 'st-warn' : 'st-risk';
+    html += `<div class="slot-item">
+      <span class="slot-badge ${badgeCls}">${slotLabel(i)}</span>
+      <div class="slot-mid" onclick="switchTab('analysis')">
+        <div class="slot-code">${p.code} <span style="color:var(--muted); font-weight:500;">${p.uni}</span></div>
+        <div class="slot-name">${p.zh}</div>
+      </div>
+      <div class="slot-acts">
+        <button class="icon-btn" title="上移" onclick="moveChoice(${i}, -1)">▲</button>
+        <button class="icon-btn" title="下移" onclick="moveChoice(${i}, 1)">▼</button>
+      </div>
+      <button class="icon-btn" style="font-size:14px;" title="移除" onclick="toggleChoice('${p.code}')">✕</button>
+    </div>`;
+  }
+  document.getElementById('plannerSlots').innerHTML = html;
+}
+
+function toggleChoice(code) {
+  const idx = choices.indexOf(code);
+  if (idx >= 0) choices.splice(idx, 1);
+  else if (choices.length < 6) choices.push(code);
+  else { toast('最多选择 6 个志愿（Band A + Band B）'); return; }
+  saveHash();
+  refreshAll();
+}
+function moveChoice(i, d) {
+  const j = i + d;
+  if (j < 0 || j >= choices.length) return;
+  [choices[i], choices[j]] = [choices[j], choices[i]];
+  saveHash();
+  refreshAll();
+}
+function clearAllChoices() { choices = []; saveHash(); refreshAll(); }
+function swapSlot(slotIdx, code) {
+  const existing = choices.indexOf(code);
+  if (existing >= 0) choices.splice(existing, 1);
+  choices[slotIdx] = code;
+  saveHash();
+  refreshAll();
+  toast(`已将 ${slotLabel(slotIdx)} 替换为 ${code}`);
+}
+function focusBrowseSearch() {
+  switchTab('browse');
+  setTimeout(() => document.getElementById('searchInput').focus(), 40);
+}
+function switchTab(t) {
+  activeTab = t;
+  document.getElementById('tabAnalysis').classList.toggle('on', t === 'analysis');
+  document.getElementById('tabBrowse').classList.toggle('on', t === 'browse');
+  document.getElementById('paneAnalysis').style.display = t === 'analysis' ? 'block' : 'none';
+  document.getElementById('paneBrowse').style.display = t === 'browse' ? 'block' : 'none';
+  if (t === 'analysis') renderAnalysis();
+}
+function toggleFilters() {
+  const box = document.getElementById('filterBox');
+  const open = box.style.display !== 'none';
+  box.style.display = open ? 'none' : 'flex';
+  document.getElementById('filterToggleBtn').textContent = open ? '筛选 ▸' : '筛选 ▾';
+}
+function setDiffMode(m) {
+  diffMode = m;
+  document.getElementById('btnPts').classList.toggle('on', m === 'pts');
+  document.getElementById('btnPct').classList.toggle('on', m === 'pct');
+  renderBrowse();
+}
+function setSort(k) {
+  if (sortKey === k) sortAsc = !sortAsc;
+  else { sortKey = k; sortAsc = k === 'code' || k === 'uni'; }
+  ['code', 'uni', 'score', 'band', 'lq', 'med', 'uq'].forEach(id => {
+    document.getElementById('sort-' + id).textContent = sortKey === id ? (sortAsc ? '↑' : '↓') : '';
+  });
+  renderBrowse();
+}
+
+function renderFilters() {
+  document.getElementById('uniFilters').innerHTML = UNIS.map(u =>
+    `<button class="f-pill ${filterUni === u ? 'on' : ''}" onclick="filterUni='${u}'; renderFilters(); renderBrowse();">${u === 'All' ? '全部' : u}</button>`
+  ).join('');
+  document.getElementById('secFilters').innerHTML = Object.entries(SECTORS).map(([k, v]) =>
+    `<button class="f-pill ${filterSec === k ? 'on' : ''}" onclick="filterSec='${k}'; renderFilters(); renderBrowse();">${v.label}</button>`
+  ).join('');
+}
+
+function fmtDiff(bench, score) {
+  if (bench == null) return '<span style="color:var(--dim)">—</span>';
+  const d = score - bench;
+  const cls = d >= 0 ? 'pos' : 'neg';
+  const sg = d >= 0 ? '+' : '';
+  const txt = diffMode === 'pct'
+    ? `${sg}${bench > 0 ? ((d / bench) * 100).toFixed(1) : '0.0'}%`
+    : `${sg}${d.toFixed(2)}`;
+  return `<div class="diff-val">${bench.toFixed(bench >= 100 ? 1 : 2)}</div><div class="diff-sub ${cls}">${txt}</div>`;
+}
+
+function renderBrowse() {
+  const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  const onlySel = document.getElementById('chkSelected').checked;
+  const onlyLq = document.getElementById('chkAboveLq').checked;
+  const onlyFlex = document.getElementById('chkFlex').checked;
+  const onlyNoIntv = document.getElementById('chkNoIntv').checked;
+
+  let rows = DATA.map(p => {
+    const eff = getEffectiveScore(p);
+    const band = getBand(p, eff.score);
+    return { p, eff, band, medDiff: p.med != null ? eff.score - p.med : -999, lqDiff: p.lq != null ? eff.score - p.lq : -999, uqDiff: p.uq != null ? eff.score - p.uq : -999 };
+  });
+
+  rows = rows.filter(r => {
+    const p = r.p;
+    if (filterUni !== 'All') {
+      if (filterUni === 'Other') { if (['HKU','CUHK','HKUST','CityU','PolyU','HKBU','LingU','EdUHK','HKMU'].includes(p.uni)) return false; }
+      else if (p.uni !== filterUni) return false;
+    }
+    if (filterSec !== 'ALL' && p.sec !== filterSec) return false;
+    if (onlySel && !choices.includes(p.code)) return false;
+    if (onlyLq && !(p.lq != null ? r.eff.score >= p.lq : (p.med != null && r.eff.score >= p.med))) return false;
+    if (onlyFlex && !p.flex) return false;
+    if (onlyNoIntv && p.intv) return false;
+    if (q) {
+      const hay = `${p.code} ${p.uni} ${p.zh} ${p.en} ${SECTORS[p.sec]?.label || ''} ${p.disc}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  rows.sort((a, b) => {
+    let va, vb;
+    if (sortKey === 'code') { va = a.p.code; vb = b.p.code; return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va); }
+    if (sortKey === 'uni') { va = a.p.uni; vb = b.p.uni; return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va); }
+    if (sortKey === 'score') { va = a.eff.score; vb = b.eff.score; }
+    else if (sortKey === 'band') { va = a.band.rank; vb = b.band.rank; }
+    else if (sortKey === 'lq') { va = a.lqDiff; vb = b.lqDiff; }
+    else if (sortKey === 'uq') { va = a.uqDiff; vb = b.uqDiff; }
+    else { va = a.medDiff; vb = b.medDiff; }
+    return sortAsc ? va - vb : vb - va;
+  });
+
+  document.getElementById('shownCountText').textContent = `${rows.length} of ${DATA.length} programmes shown`;
+  const limit = q || onlySel || filterUni !== 'All' || filterSec !== 'ALL' ? rows.length : 120;
+  const shown = rows.slice(0, limit);
+
+  document.getElementById('browseBody').innerHTML = shown.map(r => {
+    const p = r.p;
+    const ci = choices.indexOf(p.code);
+    const sel = ci >= 0;
+    const secLabel = SECTORS[p.sec]?.label || p.sec;
+    return `<tr class="${sel ? 'selected' : ''}" onclick="toggleChoice('${p.code}')">
+      <td>
+        <div class="prog-line1">
+          <input type="checkbox" ${sel ? 'checked' : ''} onclick="event.stopPropagation(); toggleChoice('${p.code}')" />
+          ${sel ? `<span class="slot-badge ${r.band.rank >= 3 ? 'st-safe' : r.band.rank === 2 ? 'st-warn' : 'st-risk'}" style="height:19px; min-width:24px; font-size:9.5px;">${slotLabel(ci)}</span>` : ''}
+          <span class="prog-code">${p.code}</span>
+          <span class="pill st-stone">${secLabel}</span>
+          ${p.flex ? `<span class="pill st-safe">弹性</span>` : ''}
+          ${p.intv ? `<span class="pill st-warn">面试</span>` : ''}
+          ${getFundamentals(p).isMoat ? `<span class="pill st-safe">MOAT</span>` : ''}
+          ${getFundamentals(p).isOption ? `<span class="pill st-stone">大类</span>` : ''}
+          ${!r.eff.exact ? `<span class="pill st-warn" title="${r.eff.note}">~估算</span>` : (r.eff.overridden ? `<span class="pill st-safe">已手改</span>` : '')}
+        </div>
+        <div class="prog-zh">${p.zh}</div>
+        <div class="prog-en">${p.en}</div>
+      </td>
+      <td><b>${p.uni}</b></td>
+      <td onclick="event.stopPropagation(); promptOverride('${p.code}')">
+        <span class="score-inline" title="点击修改为官网精确分">${r.eff.score.toFixed(r.eff.score >= 100 ? 1 : 2)}</span>
+      </td>
+      <td><span class="pill ${r.band.cls}">${r.band.label}</span></td>
+      <td>${fmtDiff(p.lq, r.eff.score)}</td>
+      <td>${fmtDiff(p.med, r.eff.score)}</td>
+      <td>${fmtDiff(p.uq, r.eff.score)}</td>
+    </tr>`;
+  }).join('') + (rows.length > limit ? `<tr><td colspan="7" style="text-align:center; color:var(--muted); padding:14px;">已显示前 ${limit} 条，输入编号/关键词或筛选院校即可秒查全部 ${rows.length} 条</td></tr>` : '');
+}
+
+function promptOverride(code) {
+  const p = BY_CODE[code]; if (!p) return;
+  const cur = getEffectiveScore(p).score;
+  const raw = prompt(`修改 ${code} (${p.uni}) 的加权分数（留空恢复自动算分）：`, cur);
+  if (raw === null) return;
+  if (raw.trim() === '') delete overrides[code];
+  else {
+    const num = parseFloat(raw);
+    if (!Number.isNaN(num)) overrides[code] = num;
+  }
+  saveHash();
+  refreshAll();
+}
+
+/* Render Portfolio Analysis Tab */
+function setDist(m) {
+  distMode = m;
+  document.getElementById('btnNormal').classList.toggle('active', m === 'normal');
+  document.getElementById('btnFatTail').classList.toggle('active', m === 't4');
+  document.getElementById('advBadge').textContent = m === 't4' ? 'Student-t(df=4) · 肥尾' : 'Normal · 正态';
+  renderAnalysis();
+}
+function onShock() {
+  const m = parseFloat(document.getElementById('mktShock').value);
+  const e = parseFloat(document.getElementById('engShock').value);
+  document.getElementById('lblMkt').textContent = (m >= 0 ? '+' : '') + m.toFixed(1) + 'σ';
+  document.getElementById('lblEng').textContent = (e >= 0 ? '+' : '') + e.toFixed(1) + 'σ';
+  renderAnalysis();
+}
+
+function renderAnalysis() {
+  rngSeed = (rngSeed + 7919) >>> 0;
+  const stats = buildBandAStats();
+  const filledCount = stats.filter(Boolean).length;
+  if (filledCount === 0) {
+    document.getElementById('kpiWipeout').textContent = '--';
+    document.getElementById('kpiNaive').textContent = '--';
+    document.getElementById('kpiRho').textContent = '--';
+    document.getElementById('kpiSafe').textContent = '--';
+    document.getElementById('tabRiskPill').textContent = '空';
+    document.getElementById('bandACards').innerHTML = `<div style="color:var(--muted); padding:18px; text-align:center;">请先在「浏览目录」里添加 1–3 个 Band A 志愿</div>`;
+    return;
+  }
+
+  const corr = corrMatrix(stats);
+  const mkt = parseFloat(document.getElementById('mktShock').value);
+  const eng = parseFloat(document.getElementById('engShock').value);
+  const res = runMC(stats, 10000, mkt, eng, 1.0, distMode, rngSeed);
+
+  let rhoSum = 0, rhoCnt = 0;
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (stats[i] && stats[j]) { rhoSum += corr[i][j]; rhoCnt++; }
+  const avgRho = rhoCnt ? rhoSum / rhoCnt : 0;
+
+  const wPct = (res.pWipeout * 100).toFixed(1) + '%';
+  document.getElementById('tabRiskPill').textContent = `全炸 ${wPct}`;
+  const we = document.getElementById('kpiWipeout');
+  we.textContent = wPct;
+  we.style.color = res.pWipeout >= 0.20 ? 'var(--risk-ink)' : res.pWipeout >= 0.08 ? 'var(--warn-ink)' : 'var(--safe-ink)';
+  document.getElementById('kpiWipeoutSub').textContent =
+    res.pWipeout >= 0.20 ? '高危！同板块容易一锅端' : res.pWipeout >= 0.08 ? '中等尾部风险，建议检查 A3' : '安全垫充足';
+
+  document.getElementById('kpiNaive').textContent = (res.pNaive * 100).toFixed(1) + '%';
+  const diff = (res.pWipeout - res.pNaive) * 100;
+  document.getElementById('kpiGap').textContent = diff > 0.2 ? `相关性额外增加 +${diff.toFixed(1)} pp 风险` : `差值 ${diff.toFixed(1)} pp`;
+  document.getElementById('kpiGap').style.color = diff > 3 ? 'var(--risk-ink)' : 'var(--dim)';
+
+  const re = document.getElementById('kpiRho');
+  re.textContent = avgRho.toFixed(2);
+  re.style.color = avgRho >= 0.60 ? 'var(--risk-ink)' : avgRho >= 0.38 ? 'var(--warn-ink)' : 'var(--safe-ink)';
+  document.getElementById('kpiRhoSub').textContent = avgRho >= 0.60 ? '同板块高度扎堆！' : avgRho >= 0.38 ? '部分分散' : '分散良好';
+
+  document.getElementById('kpiSafe').textContent = ((1 - res.pWipeout) * 100).toFixed(1) + '%';
+  const bi = [0, 1, 2].reduce((a, b) => res.pBest[b] > res.pBest[a] ? b : a, 0);
+  document.getElementById('kpiBest').textContent = `最可能落点：A${bi + 1} (${(res.pBest[bi] * 100).toFixed(1)}%)`;
+
+  // Key points diagnostics
+  const alerts = [];
+  if (avgRho >= 0.60) alerts.push({ cls: 'bad', txt: `<b>⚠ 同板块高相关警告（ρ̄ = ${avgRho.toFixed(2)}）：</b>你的 Band A 志愿高度集中在同一赛道，遇到该板块整体拉分就会像满仓一只行业股一样一起被击穿。` });
+  if (stats[0] && stats[1] && res.pHit[0] > res.pHit[1] + 0.12) alerts.push({ cls: '', txt: `<b>排位提醒：</b>A1 录取把握（${(res.pHit[0]*100).toFixed(0)}%）明显高于 A2（${(res.pHit[1]*100).toFixed(0)}%），建议按「冲 → 稳 → 保」重新排顺序。` });
+  const estOnes = stats.filter(s => s && !s.eff.exact).map(s => s.p.code);
+  if (estOnes.length) alerts.push({ cls: '', txt: `<b>分数核对提示：</b>${estOnes.join('、')} 的公开简表未展开校内隐藏权重，当前为估算分；点击分数数字可改成你在大学官网计分器算出来的精确值。` });
+  if (!alerts.length) alerts.push({ cls: 'ok', txt: `<b>✓ 组合结构健康：</b>相关性控制良好，即使遇到单一学科大涨分也不容易全盘落空。` });
+  document.getElementById('keyPointsBox').innerHTML = alerts.map(a => `<div class="alert-box ${a.cls}"><div>${a.txt}</div></div>`).join('');
+
+  // Band A Cards with LQ–M–UQ horizontal range bar
+  document.getElementById('bandACards').innerHTML = [0, 1, 2].map(i => {
+    const st = stats[i];
+    if (!st) return `<div class="band-card" style="opacity:.6;"><span class="slot-badge st-stone">A${i+1}</span><div style="grid-column:2/-1;">空槽位 — 去「浏览目录」添加</div></div>`;
+    const p = st.p, band = getBand(p, st.eff.score);
+    const lq = p.lq ?? (p.med - st.sigma * 0.67), uq = p.uq ?? (p.med + st.sigma * 0.67);
+    const lo = Math.min(lq, st.eff.score) - st.sigma * 0.6, hi = Math.max(uq, st.eff.score) + st.sigma * 0.6;
+    const pctOf = v => Math.max(2, Math.min(98, ((v - lo) / (hi - lo)) * 100));
+    const dotCol = band.rank >= 3 ? '#146342' : band.rank === 2 ? '#8f5b06' : '#ae2434';
+    return `<div class="band-card">
+      <span class="slot-badge ${band.rank >= 3 ? 'st-safe' : band.rank === 2 ? 'st-warn' : 'st-risk'}">A${i+1}</span>
+      <div>
+        <div class="prog-line1">
+          <span class="prog-code">${p.code}</span>
+          <span style="font-size:12px; color:var(--muted);">${p.uni}</span>
+          <span class="pill st-stone">${SECTORS[p.sec]?.label}</span>
+          ${!st.eff.exact ? `<span class="pill st-warn">~估算</span>` : ''}
+        </div>
+        <div class="prog-zh">${p.zh}</div>
+        <div style="font-size:11px; color:var(--muted); font-family:var(--mono); margin-top:2px;">
+          我的分 <span class="score-inline" onclick="promptOverride('${p.code}')">${st.eff.score.toFixed(st.eff.score>=100?1:2)}</span> · Med ${p.med} · ${p.intv ? '需面试' : '无面试'}${p.flex ? ' · 弹性收生' : ''}
+        </div>
+        <div class="fund-strip">
+          ${getFundamentals(p).tags.map(t => `<span class="pill ${t.cls}" style="font-size:9.5px; padding:1px 6px;">${t.label}</span>`).join('')}
+          ${getFundamentals(p).gesTxt ? `<span>${getFundamentals(p).gesTxt}</span>` : ''}
+        </div>
+      </div>
+      <div class="range-bar">
+        <div class="rb-track">
+          <div class="rb-span" style="left:${pctOf(lq)}%; width:${Math.max(4, pctOf(uq)-pctOf(lq))}%;"></div>
+          <div class="rb-tick" style="left:${pctOf(lq)}%;" title="LQ ${lq.toFixed(1)}"></div>
+          <div class="rb-tick med" style="left:${pctOf(p.med)}%;" title="Median ${p.med}"></div>
+          <div class="rb-tick" style="left:${pctOf(uq)}%;" title="UQ ${uq.toFixed(1)}"></div>
+          <div class="rb-dot" style="left:${pctOf(st.eff.score)}%; background:${dotCol};" title="你 ${st.eff.score}"></div>
+        </div>
+        <div class="rb-labels"><span>LQ ${lq.toFixed(1)}</span><span>M ${p.med}</span><span>UQ ${uq.toFixed(1)}</span></div>
+      </div>
+      <div style="text-align:right; font-family:var(--mono);">
+        <div style="font-size:19px; font-weight:800; color:${dotCol};">${(res.pHit[i]*100).toFixed(1)}%</div>
+        <div style="font-size:10px; color:var(--muted);">${band.label}</div>
+      </div>
+    </div>`;
+  }).join('');
+
+  drawHeatmap(corr);
+  renderBars(res);
+  renderSwapSuggestions(stats);
+  renderStress(stats);
+  drawDist(stats, res);
+}
+
+function renderSwapSuggestions(stats) {
+  const usedSecs = new Set([stats[0]?.p.sec, stats[1]?.p.sec].filter(Boolean));
+  const usedCodes = new Set(choices);
+  const cands = [];
+  for (const p of DATA) {
+    if (p.med == null || usedCodes.has(p.code) || usedSecs.has(p.sec)) continue;
+    if (!['HKU','CUHK','HKUST','CityU','PolyU','HKBU'].includes(p.uni)) continue;
+    const eff = getEffectiveScore(p);
+    if (!eff.exact) continue;
+    const z = (eff.score - p.med) / getSigma(p);
+    if (z >= 0.6 && z <= 2.8) cands.push({ p, eff, z });
+  }
+  cands.sort((a, b) => Math.abs(a.z - 1.4) - Math.abs(b.z - 1.4));
+  const picks = cands.slice(0, 4);
+  document.getElementById('swapGrid').innerHTML = picks.length ? picks.map(c => `
+    <div class="swap-card">
+      <div>
+        <div class="prog-line1">
+          <span class="prog-code">${c.p.code}</span>
+          <span style="font-size:12px; color:var(--muted);">${c.p.uni}</span>
+          <span class="pill st-safe">不同板块 · ${SECTORS[c.p.sec]?.label}</span>
+        </div>
+        <div class="prog-zh" style="margin-top:3px;">${c.p.zh}</div>
+      </div>
+      <div class="swap-scores">
+        <span>你 <b>${c.eff.score.toFixed(2)}</b></span>
+        <span>Median <b>${c.p.med}</b></span>
+        <span class="pos"><b>+${c.z.toFixed(1)}σ</b></span>
+      </div>
+      <button class="btn pri sm" onclick="swapSlot(2, '${c.p.code}')">一键替换 A3 看对冲效果</button>
+    </div>
+  `).join('') : `<div style="color:var(--muted); font-size:12.5px;">暂无自动匹配的精确公式低相关保底，请去「浏览目录」手动筛选。</div>`;
+}
+
+function drawHeatmap(corr) {
+  const c = document.getElementById('heatmapCanvas');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const dark = document.documentElement.classList.contains('dark');
+  const ink = dark ? '#f3ece6' : '#2c1e18';
+  const muted = dark ? '#b0a298' : '#7a6960';
+  const labels = ['A1', 'A2', 'A3'];
+  const padL = 38, padT = 26, gw = c.width - padL - 10, gh = c.height - padT - 12;
+  const cw = gw / 3, ch = gh / 3;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = muted; ctx.font = 'bold 12px monospace';
+    ctx.fillText(labels[i], padL + cw * (i + 0.5), padT - 12);
+    ctx.fillText(labels[i], padL - 18, padT + ch * (i + 0.5));
+    for (let j = 0; j < 3; j++) {
+      const r = corr[i][j];
+      const bg = i === j ? (dark ? '#2c3d49' : '#e6ecf0')
+        : r >= 0.6 ? `rgba(174, 36, 52, ${0.24 + (r - 0.5) * 0.6})`
+        : r >= 0.35 ? `rgba(217, 155, 38, ${0.22 + r * 0.3})`
+        : `rgba(15, 92, 92, ${0.20 + (0.4 - r) * 0.38})`;
+      const x = padL + j * cw + 3, y = padT + i * ch + 3;
+      ctx.fillStyle = bg;
+      ctx.beginPath(); ctx.roundRect(x, y, cw - 6, ch - 6, 9); ctx.fill();
+      ctx.fillStyle = ink; ctx.font = 'bold 14px monospace';
+      ctx.fillText(r.toFixed(2), x + (cw - 6) / 2, y + (ch - 6) / 2);
+    }
+  }
+}
+
+function renderBars(res) {
+  const rows = [
+    { label: 'A1 命中录取', v: res.pBest[0], c: '#0f5c5c' },
+    { label: 'A2 兜底录取', v: res.pBest[1], c: '#1f847c' },
+    { label: 'A3 兜底录取', v: res.pBest[2], c: '#4fa89b' },
+    { label: '三个全炸（跌入 Band B）', v: res.pBest[3], c: '#ae2434' },
+    { label: '若误以为各自独立（错估）', v: res.pNaive, c: '#7b8f9e' }
+  ];
+  document.getElementById('outcomeBars').innerHTML = rows.map(r => `
+    <div class="bar-row">
+      <div class="bar-meta"><span>${r.label}</span><span style="color:${r.c}; font-weight:700;">${(r.v * 100).toFixed(1)}%</span></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, r.v * 100).toFixed(1)}%; background:${r.c}"></div></div>
+    </div>
+  `).join('');
+}
+
+function renderStress(stats) {
+  const scs = [
+    { name: '正常年份', mkt: 0, eng: 0, b: 1 },
+    { name: '大盘拉升 +1.0σ', mkt: 1, eng: 0, b: 1 },
+    { name: '工程爆热 +1.8σ', mkt: 0, eng: 1.8, b: 1 },
+    { name: '双重黑天鹅', mkt: 1.2, eng: 1.8, b: 1 },
+    { name: '波动加剧 ×1.6', mkt: 0, eng: 0, b: 1.6 }
+  ];
+  document.getElementById('stressBody').innerHTML = scs.map((s, idx) => {
+    const r = runMC(stats, 4000, s.mkt, s.eng, s.b, distMode, 9001 + idx * 97);
+    const col = r.pWipeout >= 0.25 ? 'var(--risk-ink)' : r.pWipeout >= 0.1 ? 'var(--warn-ink)' : 'var(--safe-ink)';
+    return `<tr>
+      <td>${s.name}</td>
+      <td>${(r.pHit[0]*100).toFixed(0)}%</td>
+      <td>${(r.pHit[1]*100).toFixed(0)}%</td>
+      <td>${(r.pHit[2]*100).toFixed(0)}%</td>
+      <td style="color:${col}; font-weight:800;">${(r.pWipeout*100).toFixed(1)}%</td>
+    </tr>`;
+  }).join('');
+}
+
+function drawDist(stats, res) {
+  const c = document.getElementById('distCanvas');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const dark = document.documentElement.classList.contains('dark');
+  const w = c.width, h = c.height, rowH = (h - 22) / 3;
+  const minZ = -3.2, maxZ = 3.5;
+  const xOf = z => 34 + ((z - minZ) / (maxZ - minZ)) * (w - 46);
+  for (let i = 0; i < 3; i++) {
+    const st = stats[i]; if (!st) continue;
+    const yb = 8 + (i + 1) * rowH - 6, amp = rowH - 16, bins = 34;
+    const cnt = new Array(bins).fill(0);
+    for (const z of res.zSamples[i]) { const k = Math.floor(((z - minZ) / (maxZ - minZ)) * bins); if (k >= 0 && k < bins) cnt[k]++; }
+    const pk = Math.max(1, ...cnt), bw = (w - 46) / bins;
+    for (let b = 0; b < bins; b++) {
+      const zc = minZ + ((b + 0.5) / bins) * (maxZ - minZ);
+      const bh = (cnt[b] / pk) * amp;
+      ctx.fillStyle = zc <= st.zMargin ? 'rgba(15,92,92,.58)' : 'rgba(174,36,52,.65)';
+      ctx.fillRect(34 + b * bw, yb - bh, Math.max(1, bw - 1), bh);
+    }
+    const xm = xOf(Math.max(minZ, Math.min(maxZ, st.zMargin)));
+    ctx.strokeStyle = dark ? '#f3ece6' : '#2c1e18'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(xm, yb - amp - 2); ctx.lineTo(xm, yb + 2); ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = dark ? '#f3ece6' : '#2c1e18'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'left';
+    ctx.fillText(`A${i + 1}`, 6, yb - amp / 2 + 4);
+  }
+  ctx.fillStyle = dark ? '#b0a298' : '#7a6960'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
+  for (let z = -3; z <= 3; z++) ctx.fillText((z > 0 ? '+' : '') + z + 'σ', xOf(z), h - 4);
+}
+
+function loadPreset(kind) {
+  overrides = {};
+  if (kind === 'all_eng') choices = ['JS5240', 'JS4412', 'JS1201'];
+  else choices = ['JS4412', 'JS6004', 'JS4240'];
+  saveHash();
+  refreshAll();
+  switchTab('analysis');
+}
+
+function refreshAll() {
+  renderGrades();
+  renderPlanner();
+  renderBrowse();
+  renderAnalysis();
+}
+
+/* DeepSeek API Client (auto-supports local /api/ai/analyze proxy OR static direct HTTPS call) */
+let dsHasEnvKey = false;
+let dsProxyAvailable = false;
+async function checkAiStatus() {
+  const badge = document.getElementById('aiKeyStatus');
+  try {
+    const r = await fetch('/api/ai/status', { cache: 'no-store' });
+    if (!r.ok) throw new Error('no proxy');
+    const d = await r.json();
+    dsProxyAvailable = true;
+    dsHasEnvKey = Boolean(d && d.has_env_key);
+    if (dsHasEnvKey) {
+      badge.className = 'pill st-safe';
+      badge.textContent = '✓ 已检测到服务器 Key';
+    } else if (localStorage.getItem('jupas_ds_key')) {
+      badge.className = 'pill st-safe';
+      badge.textContent = '✓ 已读取本机保存 Key';
+    } else {
+      badge.className = 'pill st-warn';
+      badge.textContent = '本地代理 · 需填入 Key';
+    }
+  } catch {
+    dsProxyAvailable = false;
+    if (localStorage.getItem('jupas_ds_key')) {
+      badge.className = 'pill st-safe';
+      badge.textContent = '纯静态直连 · 已读本机 Key';
+    } else {
+      badge.className = 'pill st-stone';
+      badge.textContent = '纯静态模式 · 自填 Key 直连';
+    }
+  }
+}
+function onDsKeyInput() {
+  const remember = document.getElementById('dsRemember').checked;
+  const val = document.getElementById('dsKeyInput').value.trim();
+  if (remember && val) localStorage.setItem('jupas_ds_key', val);
+  else if (!remember) localStorage.removeItem('jupas_ds_key');
+}
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function renderSimpleMd(md) {
+  const lines = escHtml(md).split(/\r?\n/);
+  let html = '', inUl = false;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { if (inUl) { html += '</ul>'; inUl = false; } continue; }
+    const fmt = line
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>');
+    if (line.startsWith('### ')) { if (inUl) { html += '</ul>'; inUl = false; } html += `<h3>${fmt.slice(4)}</h3>`; }
+    else if (line.startsWith('## ')) { if (inUl) { html += '</ul>'; inUl = false; } html += `<h3>${fmt.slice(3)}</h3>`; }
+    else if (line.startsWith('- ') || line.startsWith('* ')) {
+      if (!inUl) { html += '<ul>'; inUl = true; }
+      html += `<li>${fmt.slice(2)}</li>`;
+    } else {
+      if (inUl) { html += '</ul>'; inUl = false; }
+      html += `<p style="margin:4px 0;">${fmt}</p>`;
+    }
+  }
+  if (inUl) html += '</ul>';
+  return html;
+}
+async function runDeepSeek() {
+  const stats = buildBandAStats();
+  if (!stats.some(Boolean)) { toast('请先选至少 1 个 Band A 志愿'); return; }
+  const btn = document.getElementById('dsRunBtn');
+  const out = document.getElementById('aiOutput');
+  const meta = document.getElementById('aiMeta');
+  const apiKey = document.getElementById('dsKeyInput').value.trim();
+  const model = document.getElementById('dsModel').value;
+  const userNote = document.getElementById('dsNoteInput').value.trim();
+
+  if (!apiKey && !dsHasEnvKey) {
+    toast('请先输入 DeepSeek API Key (sk-...)');
+    document.getElementById('dsKeyInput').focus();
+    return;
+  }
+
+  const corr = corrMatrix(stats);
+  const res = runMC(stats, 10000, parseFloat(document.getElementById('mktShock').value), parseFloat(document.getElementById('engShock').value), 1.0, distMode, rngSeed);
+  let rs = 0, rc = 0;
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) if (stats[i] && stats[j]) { rs += corr[i][j]; rc++; }
+  const usedSecs = new Set([stats[0]?.p.sec, stats[1]?.p.sec].filter(Boolean));
+  const usedCodes = new Set(choices);
+  const hedges = DATA.filter(p => p.med != null && !usedCodes.has(p.code) && !usedSecs.has(p.sec) && ['HKU','CUHK','HKUST','CityU','PolyU','HKBU'].includes(p.uni))
+    .map(p => ({ p, eff: getEffectiveScore(p), z: (getEffectiveScore(p).score - p.med) / getSigma(p) }))
+    .filter(x => x.eff.exact && x.z >= 0.6 && x.z <= 2.8)
+    .sort((a, b) => Math.abs(a.z - 1.4) - Math.abs(b.z - 1.4))
+    .slice(0, 5)
+    .map(x => ({ code: x.p.code, uni: x.p.uni, zh: x.p.zh, sector: SECTORS[x.p.sec]?.label, myScore: x.eff.score, med: x.p.med, z: x.z.toFixed(1), uniGes: getFundamentals(x.p).gesTxt }));
+
+  const payload = {
+    apiKey, model, userNote, grades,
+    rawBest: document.getElementById('rawBestSummary').textContent,
+    metrics: {
+      wipeoutPct: (res.pWipeout * 100).toFixed(1),
+      naivePct: (res.pNaive * 100).toFixed(1),
+      avgRho: (rc ? rs / rc : 0).toFixed(2),
+      distMode
+    },
+    choices: stats.map((st, i) => st ? {
+      slot: slotLabel(i), code: st.p.code, uni: st.p.uni, zh: st.p.zh,
+      sector: SECTORS[st.p.sec]?.label, myScore: st.eff.score, exact: st.eff.exact,
+      med: st.p.med, lq: st.p.lq, uq: st.p.uq, hitPct: (res.pHit[i]*100).toFixed(1),
+      tags: getFundamentals(st.p).tags.map(t => t.label), uniGes: getFundamentals(st.p).gesTxt
+    } : null).filter(Boolean),
+    hedges
+  };
+
+  btn.disabled = true; btn.textContent = '分析中…';
+  out.style.display = 'block';
+  out.innerHTML = '<span style="color:var(--muted);">正在调用 DeepSeek 生成投研诊断（通常 5–15 秒）…</span>';
+  meta.textContent = '';
+
+  try {
+    let d;
+    if (dsProxyAvailable) {
+      const r = await fetch('/api/ai/analyze', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      d = await r.json();
+      if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    } else {
+      // Static hosting fallback: call DeepSeek directly from visitor's browser with visitor's own key
+      const sysPrompt = '你是一位精通香港 HKDSE / JUPAS 招生规则与量化投资组合风控的投研分析师。请按 ### 1. 一句话评级 / ### 2. 相关性爆雷诊断 / ### 3. 基本面体检 / ### 4. 具体调仓建议 四个小节输出简洁中文 Markdown（550–800字）。明确区分校级 24/25 GES 平均起薪与具体专业差异。';
+      const usrPrompt = [
+        `DSE 成绩: ${JSON.stringify(grades)} (${payload.rawBest})`,
+        `量化指标: 全炸(相关)=${payload.metrics.wipeoutPct}%, 独立误判=${payload.metrics.naivePct}%, ρ̄=${payload.metrics.avgRho}, 分布=${payload.metrics.distMode}`,
+        'Band A: ' + payload.choices.map(c => `${c.slot} ${c.code} ${c.uni} ${c.zh} [${c.sector}] 我的分=${c.myScore}(${c.exact?'精确':'估算'}) Med=${c.med} 命中=${c.hitPct}% 标签=${c.tags.join('/')} ${c.uniGes}`).join(' | '),
+        '低相关备选: ' + payload.hedges.map(h => `${h.code} ${h.uni} ${h.zh}(+${h.z}σ)`).join(', '),
+        userNote ? `用户偏好: ${userNote}` : ''
+      ].filter(Boolean).join('\n');
+      const r = await fetch('https://api.deepseek.com/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: sysPrompt }, { role: 'user', content: usrPrompt }], temperature: model === 'deepseek-chat' ? 0.5 : undefined, max_tokens: model === 'deepseek-chat' ? 1400 : 3000 })
+      });
+      const raw = await r.json();
+      if (!r.ok) throw new Error((raw.error && raw.error.message) || ('HTTP ' + r.status));
+      const msg = (raw.choices && raw.choices[0] && raw.choices[0].message) || {};
+      d = { ok: true, model: raw.model || model, content: msg.content || '', usage: raw.usage || {} };
+    }
+    out.innerHTML = renderSimpleMd(d.content || '（空响应）');
+    const u = d.usage || {};
+    meta.textContent = `模型：${d.model} · Tokens：${u.prompt_tokens ?? '?'} in / ${u.completion_tokens ?? '?'} out / ${u.total_tokens ?? '?'} total`;
+  } catch (e) {
+    out.innerHTML = `<span style="color:var(--risk-ink);">调用失败：${escHtml(e.message)}</span>`;
+  } finally {
+    btn.disabled = false; btn.textContent = '生成投研诊断';
+  }
+}
+
+const savedDsKey = localStorage.getItem('jupas_ds_key');
+if (savedDsKey) {
+  document.getElementById('dsKeyInput').value = savedDsKey;
+  document.getElementById('dsRemember').checked = true;
+}
+checkAiStatus();
+
+if (localStorage.getItem('jupas_theme') === 'dark') {
+  document.documentElement.classList.add('dark');
+  document.getElementById('themeBtn').textContent = '☀ 浅色';
+}
+loadHash();
+renderFilters();
+refreshAll();
+</script>
+</body>
+</html>
