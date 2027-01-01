@@ -109,6 +109,9 @@ class LabHandler(SimpleHTTPRequestHandler):
                 "models": ["deepseek-chat", "deepseek-reasoner"],
                 "endpoint": DS_ENDPOINT,
             })
+        parts = [seg for seg in route.split("/") if seg]
+        if any(seg.startswith(".") for seg in parts) or route.lower().endswith(".py"):
+            return _send_json(self, 403, {"ok": False, "error": "禁止访问受保护文件"})
         if self.path in ("/", ""):
             self.path = "/index.html"
         super().do_GET()
@@ -129,6 +132,25 @@ class LabHandler(SimpleHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
         except Exception:
             return _send_json(self, 400, {"ok": False, "error": "JSON 解析失败"})
+        if not isinstance(payload, dict):
+            return _send_json(self, 400, {"ok": False, "error": "请求体必须为 JSON 对象"})
+
+        choices_in = payload.get("choices", [])
+        if not isinstance(choices_in, list) or not all(
+            isinstance(c, dict)
+            and (c.get("tags") is None or (isinstance(c.get("tags"), list) and all(isinstance(t, str) for t in c.get("tags"))))
+            for c in choices_in
+        ):
+            return _send_json(self, 400, {"ok": False, "error": "choices 必须为对象数组（tags 若提供须为字符串数组）"})
+        hedges_in = payload.get("hedges", [])
+        if not isinstance(hedges_in, list) or not all(isinstance(h, dict) for h in hedges_in):
+            return _send_json(self, 400, {"ok": False, "error": "hedges 必须为对象数组"})
+        grades_in = payload.get("grades", {})
+        if grades_in is not None and not isinstance(grades_in, dict):
+            return _send_json(self, 400, {"ok": False, "error": "grades 必须为 JSON 对象"})
+        metrics_in = payload.get("metrics", {})
+        if metrics_in is not None and not isinstance(metrics_in, dict):
+            return _send_json(self, 400, {"ok": False, "error": "metrics 必须为 JSON 对象"})
 
         user_key = str(payload.get("apiKey") or "").strip()
         api_key = user_key or _load_env_key()
